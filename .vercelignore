@@ -8,4 +8,3 @@ server/.env
 server/uploads
 server/test-*.js
 server/seed*.js
-.git

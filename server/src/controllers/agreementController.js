@@ -721,8 +721,12 @@ export const uploadSlipAndExtract = async (req, res) => {
       });
     }
 
-    const relativeImageUrl = `/uploads/slips/${req.file.filename}`;
-    const ocrResult = await ocrService.processSlipImage(req.file.path);
+    const isMemoryUpload = !req.file.path && Buffer.isBuffer(req.file.buffer);
+    const relativeImageUrl = isMemoryUpload
+      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+      : `/uploads/slips/${req.file.filename}`;
+    const ocrInput = isMemoryUpload ? req.file.buffer : req.file.path;
+    const ocrResult = await ocrService.processSlipImage(ocrInput);
     const hasText = Boolean(ocrResult.rawText && ocrResult.rawText.trim().length > 0);
 
     return res.status(200).json({

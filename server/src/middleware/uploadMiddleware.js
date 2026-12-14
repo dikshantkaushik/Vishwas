@@ -6,27 +6,35 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Ensure the uploads/slips directory exists
-const slipsUploadDir = path.join(__dirname, '../../uploads/slips');
-if (!fs.existsSync(slipsUploadDir)) {
-  fs.mkdirSync(slipsUploadDir, { recursive: true });
-}
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
-// Multer disk storage configuration
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, slipsUploadDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeBase = path
-      .basename(file.originalname, ext)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 30);
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    cb(null, `slip-${safeBase}-${uniqueSuffix}${ext}`);
-  },
-});
+let storage;
+if (isServerless) {
+  // Vercel serverless filesystem is read-only; keep uploaded slip in memory
+  storage = multer.memoryStorage();
+} else {
+  // Ensure the uploads/slips directory exists for local development
+  const slipsUploadDir = path.join(__dirname, '../../uploads/slips');
+  if (!fs.existsSync(slipsUploadDir)) {
+    fs.mkdirSync(slipsUploadDir, { recursive: true });
+  }
+
+  // Multer disk storage configuration
+  storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, slipsUploadDir);
+    },
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      const safeBase = path
+        .basename(file.originalname, ext)
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 30);
+      const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+      cb(null, `slip-${safeBase}-${uniqueSuffix}${ext}`);
+    },
+  });
+}
 
 // File validation filter: allow only JPG, JPEG, PNG, and WEBP
 const fileFilter = (req, file, cb) => {

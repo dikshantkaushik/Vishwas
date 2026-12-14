@@ -3,7 +3,18 @@ import User from '../models/User.js';
 import { signToken } from '../utils/jwt.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || undefined);
+const getGoogleClient = () => new OAuth2Client(process.env.GOOGLE_CLIENT_ID || undefined);
+
+const getSessionCookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  const isCrossOrigin = Boolean(process.env.CORS_ORIGIN);
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd && isCrossOrigin ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  };
+};
 
 /**
  * Cryptographically verify Google ID Token with Google's Identity Services
@@ -32,7 +43,7 @@ export const verifyGoogleIdToken = async (idToken) => {
   const configuredClientId = process.env.GOOGLE_CLIENT_ID ? process.env.GOOGLE_CLIENT_ID.trim() : null;
 
   try {
-    const ticket = await googleClient.verifyIdToken({
+    const ticket = await getGoogleClient().verifyIdToken({
       idToken,
       audience: configuredClientId || undefined,
     });
@@ -150,12 +161,7 @@ export const loginWithGoogle = async (req, res) => {
     });
 
     // Set secure HTTP-only session cookie
-    res.cookie('vishwas_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie('vishwas_session', token, getSessionCookieOptions());
 
     return res.status(200).json({
       success: true,
@@ -302,11 +308,8 @@ export const updateProfile = async (req, res) => {
  * POST /api/auth/logout
  */
 export const logout = async (req, res) => {
-  res.clearCookie('vishwas_session', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-  });
+  const { maxAge: _maxAge, ...clearOptions } = getSessionCookieOptions();
+  res.clearCookie('vishwas_session', clearOptions);
 
   return res.status(200).json({
     success: true,
@@ -364,12 +367,7 @@ export const loginWithEmail = async (req, res) => {
       role: user.role,
     });
 
-    res.cookie('vishwas_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('vishwas_session', token, getSessionCookieOptions());
 
     return res.status(200).json({
       success: true,
@@ -427,12 +425,7 @@ export const registerWithEmail = async (req, res) => {
           role: existingUser.role,
         });
 
-        res.cookie('vishwas_session', token, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-          maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        res.cookie('vishwas_session', token, getSessionCookieOptions());
 
         return res.status(200).json({
           success: true,
@@ -472,12 +465,7 @@ export const registerWithEmail = async (req, res) => {
       role: newUser.role,
     });
 
-    res.cookie('vishwas_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('vishwas_session', token, getSessionCookieOptions());
 
     return res.status(201).json({
       success: true,

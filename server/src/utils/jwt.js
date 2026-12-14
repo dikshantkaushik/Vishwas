@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'vishwas-jwt-secret-key-msme-2026';
+const getJwtSecret = () => process.env.JWT_SECRET || 'vishwas-jwt-secret-key-msme-2026';
 
 // Base64Url encode/decode helpers
 const base64UrlEncode = (str) => {
@@ -31,7 +31,7 @@ export const signToken = (payload, expiresInSeconds = 7 * 24 * 3600) => {
   const encodedPayload = base64UrlEncode(JSON.stringify(fullPayload));
 
   const signature = crypto
-    .createHmac('sha256', JWT_SECRET)
+    .createHmac('sha256', getJwtSecret())
     .update(`${encodedHeader}.${encodedPayload}`)
     .digest('base64')
     .replace(/=/g, '')
@@ -52,7 +52,7 @@ export const verifyToken = (token) => {
   const [encodedHeader, encodedPayload, signature] = parts;
 
   const expectedSignature = crypto
-    .createHmac('sha256', JWT_SECRET)
+    .createHmac('sha256', getJwtSecret())
     .update(`${encodedHeader}.${encodedPayload}`)
     .digest('base64')
     .replace(/=/g, '')

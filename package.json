@@ -2,10 +2,12 @@
   "name": "vishwas-micro-agreements",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Digital Trust and Micro-Agreement Platform for Unorganized Small Businesses in India",
   "scripts": {
     "server": "cd server && npm run dev",
-    "client": "cd client && npm run dev"
+    "client": "cd client && npm run dev",
+    "build": "npm run build --prefix client"
   },
   "keywords": [
     "msc-project",

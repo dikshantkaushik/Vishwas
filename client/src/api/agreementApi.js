@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE = '/api/agreements';
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API_BASE = `${API_ORIGIN}/api/agreements`;
 
 // Configure Axios defaults to pass cookies with requests
 axios.defaults.withCredentials = true;
@@ -167,7 +168,7 @@ export const respondToAgreementInvitationApi = async (token, responsePayload) =>
  */
 export const checkHealth = async () => {
   try {
-    const res = await axios.get('/api/health');
+    const res = await axios.get(`${API_ORIGIN}/api/health`);
     return res.data;
   } catch (error) {
     console.error('API Error [checkHealth]:', error);

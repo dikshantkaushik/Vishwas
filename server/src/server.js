@@ -22,22 +22,37 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-// Allow credentials (cookies) from frontend
+// Allow credentials (cookies) from frontend and configured Vercel/CORS origins
+const configuredOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:5000',
   'http://127.0.0.1:5000',
+  ...configuredOrigins,
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+    : []),
 ];
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, server-to-server)
-      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+      // Allow requests with no origin (same-origin, mobile apps, curl, server-to-server)
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app') ||
+        process.env.NODE_ENV !== 'production'
+      ) {
         callback(null, true);
       } else {
-        callback(null, true); // Permissive in dev/testing, can be restricted via CORS_ORIGIN
+        callback(new Error(`CORS origin not allowed: ${origin}`));
       }
     },
     credentials: true,
@@ -45,11 +60,25 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
-// Serve static uploaded images (original handwritten slip photos)
-app.use('/uploads', express.static(uploadsDir));
-app.use('/api/uploads', express.static(uploadsDir));
+// Ensure MongoDB connection is ready for every API request (essential for Vercel serverless)
+export const ensureDB = async () => {
+  if (!isDBConnected()) {
+    await connectDB();
+  }
+};
+
+app.use('/api', async (req, res, next) => {
+  await ensureDB();
+  next();
+});
+
+// Serve static uploaded images (local development; Vercel uses inline base64 data URLs)
+if (!process.env.VERCEL) {
+  app.use('/uploads', express.static(uploadsDir));
+  app.use('/api/uploads', express.static(uploadsDir));
+}
 
 // Health & Diagnostic Route
 app.get('/api/health', (req, res) => {
@@ -110,8 +139,8 @@ const startServer = async () => {
   });
 };
 
-// Start server when run directly
-if (process.env.NODE_ENV !== 'test') {
+// Start HTTP server only when running outside Vercel serverless and test mode
+if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
   startServer();
 }
 

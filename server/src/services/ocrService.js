@@ -1,12 +1,14 @@
 import Tesseract from 'tesseract.js';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 // Server root directory contains eng.traineddata
 const serverRootDir = path.resolve(__dirname, '../../');
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 /**
  * Check OCR service operational status and configuration
@@ -368,27 +370,29 @@ export const extractTransactionFields = (rawText) => {
 };
 
 /**
- * Process an uploaded image file via Tesseract OCR engine
+ * Process an uploaded image file path or Buffer via Tesseract OCR engine
  *
- * @param {string} filePath - Absolute path to the uploaded image file
+ * @param {string|Buffer} input - Absolute path to the uploaded image file or image Buffer
  * @returns {Promise<{ rawText: string, confidence: number, extractedFields: object, missingFields: string[], extractionStatus: string }>}
  */
-export const processSlipImage = async (filePath) => {
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Slip image file not found at path: ${filePath}`);
+export const processSlipImage = async (input) => {
+  const isBuffer = Buffer.isBuffer(input);
+  if (!isBuffer && (!input || !fs.existsSync(input))) {
+    throw new Error(`Slip image file not found at path: ${input}`);
   }
 
   let worker = null;
   try {
-    // Initialize Tesseract worker pointing to local traineddata in server directory
+    // Initialize Tesseract worker pointing to local traineddata in server directory.
+    // On serverless (read-only FS), use os.tmpdir() for cachePath.
     worker = await Tesseract.createWorker('eng', 1, {
       langPath: serverRootDir,
-      cachePath: serverRootDir,
+      cachePath: isServerless ? os.tmpdir() : serverRootDir,
       errorHandler: (err) => console.error('[Tesseract Error]:', err),
     });
 
     // Run OCR recognition
-    const ocrResult = await worker.recognize(filePath);
+    const ocrResult = await worker.recognize(input);
     const rawText = cleanOCRText(ocrResult?.data?.text || '');
     const confidence = Math.round(ocrResult?.data?.confidence || 0);
 

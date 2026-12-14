@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE = '/api/auth';
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API_BASE = `${API_ORIGIN}/api/auth`;
 
 // Configure Axios defaults to pass cookies with requests
 axios.defaults.withCredentials = true;

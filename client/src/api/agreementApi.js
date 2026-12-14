@@ -1,62 +1,176 @@
 import axios from 'axios';
 
-// Vite proxy forwards /api to backend server (localhost:5000)
-const API_BASE_URL = '/api';
+const API_BASE = '/api/agreements';
 
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  timeout: 10000,
-});
+// Configure Axios defaults to pass cookies with requests
+axios.defaults.withCredentials = true;
 
-/**
- * Fetch all agreements with optional filters (search, status)
- */
-export const getAgreements = async (params = {}) => {
-  const response = await api.get('/agreements', { params });
-  return response.data;
+const getAuthHeaders = (token) => {
+  const resolvedToken = token || localStorage.getItem('vishwas_token');
+  return resolvedToken
+    ? {
+        headers: {
+          Authorization: `Bearer ${resolvedToken}`,
+        },
+      }
+    : {};
 };
 
 /**
- * Fetch agreement statistics for dashboard
+ * Fetch all agreements with optional filters
  */
-export const getAgreementStats = async () => {
-  const response = await api.get('/agreements/stats/summary');
-  return response.data;
+export const getAgreements = async (params = {}, token) => {
+  try {
+    const res = await axios.get(API_BASE, {
+      params,
+      ...getAuthHeaders(token),
+    });
+    return res.data;
+  } catch (error) {
+    console.error('API Error [getAgreements]:', error);
+    throw error;
+  }
 };
 
 /**
- * Fetch a specific agreement by ID (MongoDB _id or custom agreementId)
+ * Fetch dashboard statistics
  */
-export const getAgreementById = async (id) => {
-  const response = await api.get(`/agreements/${id}`);
-  return response.data;
+export const getAgreementStats = async (token) => {
+  try {
+    const res = await axios.get(`${API_BASE}/stats/summary`, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error('API Error [getAgreementStats]:', error);
+    throw error;
+  }
 };
 
 /**
- * Create a new digital agreement
+ * Fetch a single agreement by MongoDB ID or agreementId
  */
-export const createAgreement = async (agreementData) => {
-  const response = await api.post('/agreements', agreementData);
-  return response.data;
+export const getAgreementById = async (id, token) => {
+  try {
+    const res = await axios.get(`${API_BASE}/${id}`, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [getAgreementById - ${id}]:`, error);
+    throw error;
+  }
 };
 
 /**
- * Update an agreement (e.g. status transition, detail update)
+ * Create a new agreement
  */
-export const updateAgreement = async (id, updateData) => {
-  const response = await api.put(`/agreements/${id}`, updateData);
-  return response.data;
+export const createAgreement = async (payload, token) => {
+  try {
+    const res = await axios.post(API_BASE, payload, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error('API Error [createAgreement]:', error);
+    throw error;
+  }
 };
 
 /**
- * Check backend and database health
+ * Update an existing agreement
+ */
+export const updateAgreement = async (id, payload, token) => {
+  try {
+    const res = await axios.put(`${API_BASE}/${id}`, payload, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [updateAgreement - ${id}]:`, error);
+    throw error;
+  }
+};
+
+/**
+ * Upload a handwritten slip photograph and run OCR extraction
+ */
+export const uploadSlipImage = async (imageFile) => {
+  try {
+    const formData = new FormData();
+    formData.append('slipImage', imageFile);
+
+    const token = localStorage.getItem('vishwas_token');
+    const headers = {
+      'Content-Type': 'multipart/form-data',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+
+    const res = await axios.post(`${API_BASE}/upload-slip`, formData, { headers });
+    return res.data;
+  } catch (error) {
+    console.error('API Error [uploadSlipImage]:', error);
+    throw error;
+  }
+};
+
+/**
+ * Regenerate agreement customer invitation token
+ */
+export const regenerateInvitationApi = async (id, token) => {
+  try {
+    const res = await axios.post(`${API_BASE}/${id}/invitation/regenerate`, {}, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [regenerateInvitation - ${id}]:`, error);
+    throw error;
+  }
+};
+
+/**
+ * Revoke agreement customer invitation token
+ */
+export const revokeInvitationApi = async (id, token) => {
+  try {
+    const res = await axios.post(`${API_BASE}/${id}/invitation/revoke`, {}, getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [revokeInvitation - ${id}]:`, error);
+    throw error;
+  }
+};
+
+// ==========================================
+// CUSTOMER PUBLIC ENDPOINTS (No Auth Required)
+// ==========================================
+
+/**
+ * Retrieve agreement details for customer review using invitation token
+ */
+export const getAgreementByInvitationApi = async (token) => {
+  try {
+    const res = await axios.get(`${API_BASE}/review/${token}`);
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [getAgreementByInvitationApi - ${token}]:`, error);
+    throw error.response?.data || { success: false, message: 'Failed to load agreement' };
+  }
+};
+
+/**
+ * Customer responds to agreement (accept, reject, or request changes)
+ */
+export const respondToAgreementInvitationApi = async (token, responsePayload) => {
+  try {
+    const res = await axios.post(`${API_BASE}/review/${token}/respond`, responsePayload);
+    return res.data;
+  } catch (error) {
+    console.error(`API Error [respondToAgreementInvitationApi - ${token}]:`, error);
+    throw error.response?.data || { success: false, message: 'Failed to submit response' };
+  }
+};
+
+/**
+ * Diagnostic check for backend service health
  */
 export const checkHealth = async () => {
-  const response = await api.get('/health');
-  return response.data;
+  try {
+    const res = await axios.get('/api/health');
+    return res.data;
+  } catch (error) {
+    console.error('API Error [checkHealth]:', error);
+    throw error;
+  }
 };
-
-export default api;

@@ -55,6 +55,32 @@ async function testModelValidation() {
     console.error('❌ Test 3 FAILED: Invalid status should be rejected');
   }
 
+  // Test Case 4: Agreement with uploaded handwritten slip metadata
+  const slipAgreementDoc = new Agreement({
+    ...validData,
+    sourceSlip: {
+      imageUrl: '/uploads/slips/slip-20261126-test.jpg',
+      originalFilename: 'kachhi-raseed.jpg',
+      uploadedAt: new Date(),
+      ocrRawText: 'Sharma Woodworks Estimate Slip #104. Customer: Rajesh Verma (9823144550)...',
+      extractedFields: {
+        totalAmount: 45000,
+        advanceAmount: 15000,
+      },
+      extractionStatus: 'success',
+      isReviewedByMerchant: true,
+    },
+  });
+  const slipDocError = slipAgreementDoc.validateSync();
+  if (slipDocError) {
+    console.error('❌ Test 4 FAILED: sourceSlip agreement failed validation:', slipDocError.message);
+  } else {
+    console.log('✅ Test 4 PASSED: Agreement with sourceSlip metadata validated successfully.');
+    console.log(`   - Slip Image URL: ${slipAgreementDoc.sourceSlip.imageUrl}`);
+    console.log(`   - Extraction Status: ${slipAgreementDoc.sourceSlip.extractionStatus}`);
+    console.log(`   - Merchant Reviewed: ${slipAgreementDoc.sourceSlip.isReviewedByMerchant}`);
+  }
+
   console.log('--- All Model Tests Complete ---');
 }
 

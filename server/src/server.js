@@ -1,18 +1,55 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { connectDB, isDBConnected } from './config/db.js';
 import agreementRoutes from './routes/agreementRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 
-// Load environment variables from .env
+// Resolve directory paths for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const serverRootDir = path.resolve(__dirname, '../');
+const uploadsDir = path.join(__dirname, '../uploads');
+
+// Load environment variables reliably from .env and server/.env
 dotenv.config();
+dotenv.config({ path: path.join(serverRootDir, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-app.use(cors());
+// Allow credentials (cookies) from frontend
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5000',
+  'http://127.0.0.1:5000',
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, server-to-server)
+      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+        callback(null, true);
+      } else {
+        callback(null, true); // Permissive in dev/testing, can be restricted via CORS_ORIGIN
+      }
+    },
+    credentials: true,
+  })
+);
+
+app.use(cookieParser());
 app.use(express.json());
+
+// Serve static uploaded images (original handwritten slip photos)
+app.use('/uploads', express.static(uploadsDir));
+app.use('/api/uploads', express.static(uploadsDir));
 
 // Health & Diagnostic Route
 app.get('/api/health', (req, res) => {
@@ -24,17 +61,19 @@ app.get('/api/health', (req, res) => {
       connected: isDBConnected(),
       status: isDBConnected() ? 'connected' : 'disconnected',
     },
+    googleOAuthConfigured: Boolean(process.env.GOOGLE_CLIENT_ID),
   });
 });
 
 // Primary API Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/agreements', agreementRoutes);
 
 // Root fallback
 app.get('/', (req, res) => {
   res.send({
     message: 'Welcome to Vishwas Micro-Agreement Backend API',
-    documentation: 'Use /api/agreements for CRUD endpoints, /api/health for system status.',
+    documentation: 'Use /api/agreements for CRUD endpoints, /api/auth for authentication, /api/health for system status.',
   });
 });
 
@@ -61,13 +100,19 @@ const startServer = async () => {
   // Attempt DB Connection
   await connectDB();
 
-  app.listen(PORT, () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`====================================================`);
-    console.log(`🚀 Vishwas Server running on http://localhost:${PORT}`);
+    console.log(`🚀 Vishwas Server running on http://0.0.0.0:${PORT} (all interfaces)`);
     console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
     console.log(`📝 Agreements API: http://localhost:${PORT}/api/agreements`);
+    console.log(`🔐 Auth API: http://localhost:${PORT}/api/auth`);
     console.log(`====================================================`);
   });
 };
 
-startServer();
+// Start server when run directly
+if (process.env.NODE_ENV !== 'test') {
+  startServer();
+}
+
+export default app;

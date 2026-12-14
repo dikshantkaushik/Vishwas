@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-
+import crypto from 'crypto';
 
 const generateAgreementId = () => {
   const today = new Date();
@@ -8,6 +8,9 @@ const generateAgreementId = () => {
   return `AGR-${dateStr}-${randomSuffix}`;
 };
 
+export const generateInvitationToken = () => {
+  return crypto.randomBytes(24).toString('hex');
+};
 
 const agreementSchema = new mongoose.Schema(
   {
@@ -18,6 +21,56 @@ const agreementSchema = new mongoose.Schema(
       trim: true,
       index: true,
       default: generateAgreementId,
+    },
+
+    // Secure, unpredictable invitation token for customer link access
+    invitationToken: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+      default: generateInvitationToken,
+    },
+    invitationExpiresAt: {
+      type: Date,
+      default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Default 30-day validity
+      index: true,
+    },
+    isInvitationRevoked: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    customerViewedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Customer Response Tracking
+    customerResponse: {
+      status: {
+        type: String,
+        enum: ['pending', 'accepted', 'rejected', 'changes_requested'],
+        default: 'pending',
+      },
+      respondedAt: {
+        type: Date,
+        default: null,
+      },
+      customerName: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      feedback: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      ipAddress: {
+        type: String,
+        default: '',
+      },
     },
 
     merchantName: {
@@ -32,7 +85,6 @@ const agreementSchema = new mongoose.Schema(
       trim: true,
     },
 
-
     customerName: {
       type: String,
       required: [true, 'Customer name is required'],
@@ -45,7 +97,6 @@ const agreementSchema = new mongoose.Schema(
       trim: true,
     },
 
-
     transactionTitle: {
       type: String,
       required: [true, 'Transaction title is required'],
@@ -57,7 +108,6 @@ const agreementSchema = new mongoose.Schema(
       required: [true, 'Detailed work or service description is required'],
       trim: true,
     },
-
 
     totalAmount: {
       type: Number,
@@ -98,28 +148,112 @@ const agreementSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ['Draft', 'Pending', 'Confirmed', 'Completed', 'Cancelled'],
+        values: ['Draft', 'Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected'],
         message: '{VALUE} is not a valid agreement status',
       },
       default: 'Pending',
     },
+
+    // Associated Authenticated User / Merchant Owner
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+      default: null,
+    },
+
+    // Source Slip Reference & OCR Extraction Data
+    sourceSlip: {
+      imageUrl: {
+        type: String,
+        default: null,
+      },
+      originalFilename: {
+        type: String,
+        default: null,
+      },
+      uploadedAt: {
+        type: Date,
+        default: null,
+      },
+      ocrRawText: {
+        type: String,
+        default: '',
+      },
+      extractedFields: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null,
+      },
+      extractionStatus: {
+        type: String,
+        enum: ['none', 'success', 'partial', 'failed'],
+        default: 'none',
+      },
+      isReviewedByMerchant: {
+        type: Boolean,
+        default: false,
+      },
+    },
   },
   {
-    timestamps: true, // Automatically manages createdAt and updatedAt
+    timestamps: true,
   }
 );
 
 /**
  * Pre-save hook:
- * Ensures remainingAmount is always kept synchronized with totalAmount and advanceAmount
+ * 1. Synchronizes remainingAmount with totalAmount and advanceAmount
+ * 2. Ensures invitationToken exists
  */
 agreementSchema.pre('save', function (next) {
   if (typeof this.totalAmount === 'number') {
     const advance = this.advanceAmount || 0;
     this.remainingAmount = Math.max(0, this.totalAmount - advance);
   }
+  if (!this.invitationToken) {
+    this.invitationToken = generateInvitationToken();
+  }
+  if (!this.invitationExpiresAt) {
+    this.invitationExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  }
   next();
 });
+
+/**
+ * Customer-safe object projection:
+ * Excludes internal merchant IDs, DB internals, and raw OCR data.
+ */
+agreementSchema.methods.toCustomerSafeObject = function () {
+  return {
+    agreementId: this.agreementId,
+    invitationToken: this.invitationToken,
+    merchantName: this.merchantName,
+    merchantContact: this.merchantContact,
+    customerName: this.customerName,
+    customerContact: this.customerContact,
+    transactionTitle: this.transactionTitle,
+    workDescription: this.workDescription,
+    totalAmount: this.totalAmount,
+    advanceAmount: this.advanceAmount,
+    remainingAmount: this.remainingAmount,
+    paymentTerms: this.paymentTerms,
+    startDate: this.startDate,
+    expectedCompletionDate: this.expectedCompletionDate,
+    status: this.status,
+    customerResponse: this.customerResponse,
+    invitationExpiresAt: this.invitationExpiresAt,
+    isInvitationRevoked: this.isInvitationRevoked,
+    isExpired: this.invitationExpiresAt ? new Date() > this.invitationExpiresAt : false,
+    sourceSlip: this.sourceSlip?.imageUrl
+      ? {
+          imageUrl: this.sourceSlip.imageUrl,
+          uploadedAt: this.sourceSlip.uploadedAt,
+        }
+      : null,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  };
+};
 
 const Agreement = mongoose.model('Agreement', agreementSchema);
 

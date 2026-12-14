@@ -3,7 +3,7 @@ import { ShieldCheck, Mail, Phone, Clock, CheckCircle2, Lock, ArrowUpRight } fro
 
 export const Footer = () => {
   return (
-    <footer className="border-t border-slate-200 bg-white mt-auto text-slate-600">
+    <footer className="border-t border-slate-200 bg-white mt-auto text-slate-600 print:hidden">
       {/* Full width spacious container matching the extreme left/right edges */}
       <div className="w-full px-6 sm:px-10 lg:px-14 py-14">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-24 pb-12 border-b border-slate-100">

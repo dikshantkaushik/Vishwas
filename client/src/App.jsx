@@ -4,10 +4,16 @@ import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
 import Footer from './components/common/Footer';
 import HomePage from './components/home/HomePage';
+import LandingPage from './components/home/LandingPage';
 import Dashboard from './components/dashboard/Dashboard';
 import AgreementList from './components/agreements/AgreementList';
 import CreateAgreementForm from './components/agreements/CreateAgreementForm';
 import AgreementDetailView from './components/agreements/AgreementDetailView';
+import LoginModal from './components/auth/LoginModal';
+import MerchantProfileSetup from './components/auth/MerchantProfileSetup';
+import CustomerAgreementReview from './components/agreements/CustomerAgreementReview';
+import EditProfileModal from './components/profile/EditProfileModal';
+import { useAuth } from './context/AuthContext';
 import {
   getAgreements,
   getAgreementStats,
@@ -18,11 +24,34 @@ import {
 } from './api/agreementApi';
 
 export function App() {
+  const { isAuthenticated, isProfileComplete, openAuthModal, user, refreshUser } = useAuth();
+
+  // Helper to extract customer invitation token from URL query or hash
+  const getInitialCustomerToken = () => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const token =
+        searchParams.get('review') ||
+        searchParams.get('token') ||
+        searchParams.get('invitation');
+      if (token) return token;
+
+      if (window.location.hash.startsWith('#/review/')) {
+        return window.location.hash.replace('#/review/', '').split(/[?&]/)[0];
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  // Customer access route state
+  const [customerReviewToken, setCustomerReviewToken] = useState(getInitialCustomerToken);
+
   // Navigation: 'home' | 'dashboard' | 'agreements' | 'create' | 'details'
   const [currentView, setCurrentView] = useState('home');
   const [selectedAgreement, setSelectedAgreement] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [createMode, setCreateMode] = useState(null); // 'camera' | 'text' | 'speech' | null
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [createMode, setCreateMode] = useState(null); // 'upload' | 'text' | 'speech' | null
 
   // Data states
   const [agreements, setAgreements] = useState([]);
@@ -48,6 +77,51 @@ export function App() {
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
+
+  // Exit Customer Review mode and restore URL
+  const handleExitCustomerReview = () => {
+    setCustomerReviewToken(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('review');
+      url.searchParams.delete('token');
+      url.searchParams.delete('invitation');
+      url.hash = '';
+      window.history.replaceState({}, document.title, url.pathname);
+    } catch (_) {}
+  };
+
+  // Open customer review directly (e.g. from pasting link into LoginModal)
+  const handleOpenCustomerReview = (token) => {
+    setCustomerReviewToken(token);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('review', token);
+      window.history.replaceState({}, document.title, url.toString());
+    } catch (_) {}
+  };
+
+  // If user logs out, return to landing page
+  useEffect(() => {
+    if (!isAuthenticated && currentView !== 'home') {
+      setCurrentView('home');
+    }
+  }, [isAuthenticated, currentView]);
+
+  // Protected navigation handler
+  const handleNavigate = useCallback(
+    (view) => {
+      if (!isAuthenticated && view !== 'home') {
+        openAuthModal();
+        return;
+      }
+      setCurrentView(view);
+      if (view !== 'details') setSelectedAgreement(null);
+      if (view !== 'create') setCreateMode(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [isAuthenticated, openAuthModal]
+  );
 
   // Trigger toast banner with auto-dismiss
   const showToast = (message, type = 'success') => {
@@ -75,6 +149,7 @@ export function App() {
 
   // Fetch all agreements with current filters
   const loadAgreements = useCallback(async () => {
+    if (!isAuthenticated) return;
     setLoading(true);
     try {
       const params = {};
@@ -94,10 +169,11 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, [selectedStatus, searchQuery]);
+  }, [isAuthenticated, selectedStatus, searchQuery]);
 
   // Fetch dashboard summary stats
   const loadStats = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const res = await getAgreementStats();
       if (res?.success) {
@@ -106,20 +182,32 @@ export function App() {
     } catch (err) {
       console.error('Error fetching stats:', err);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   // Initial data load
   useEffect(() => {
     verifyHealth();
-    loadStats();
-    loadAgreements();
-  }, [verifyHealth, loadStats, loadAgreements]);
+    if (isAuthenticated) {
+      loadStats();
+      loadAgreements();
+    }
+  }, [verifyHealth, isAuthenticated, loadStats, loadAgreements]);
 
-  // Handler: Select an agreement to inspect details
-  const handleSelectAgreement = (agreement) => {
+  // Handler: Select an agreement to inspect details (fetches fresh record from database)
+  const handleSelectAgreement = async (agreement) => {
     setSelectedAgreement(agreement);
-    setCurrentView('details');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleNavigate('details');
+    try {
+      const targetId = agreement._id || agreement.agreementId;
+      if (targetId) {
+        const res = await getAgreementById(targetId);
+        if (res?.success && res.data) {
+          setSelectedAgreement(res.data);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not refresh agreement details from server:', err);
+    }
   };
 
   // Handler: Form submission for new agreement
@@ -132,7 +220,7 @@ export function App() {
         await loadAgreements();
         await loadStats();
         setSelectedAgreement(res.data);
-        setCurrentView('details');
+        handleNavigate('details');
         setCreateMode(null);
       } else {
         showToast(res.message || 'Failed to create agreement', 'error');
@@ -169,12 +257,25 @@ export function App() {
     }
   };
 
-  // Handler: Jump to create with a specific mode ('camera' | 'text' | 'speech')
+  // Handler: Jump to create with a specific mode ('upload' | 'text' | 'speech')
   const handleCreateWithMode = (mode) => {
-    setCreateMode(mode);
-    setCurrentView('create');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!isAuthenticated) {
+      openAuthModal();
+      return;
+    }
+    setCreateMode(mode === 'camera' ? 'upload' : mode);
+    handleNavigate('create');
   };
+
+  // CASE 1: Customer Accessing Agreement via Invitation Link
+  if (customerReviewToken) {
+    return (
+      <CustomerAgreementReview
+        invitationToken={customerReviewToken}
+        onExit={handleExitCustomerReview}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-800">
@@ -199,59 +300,74 @@ export function App() {
         </div>
       )}
 
-      {/* Full Width Top Bar: Extreme left Vishwas & logo, extreme right Profile Icon */}
+      {/* Google Authentication Modal with GIS */}
+      <LoginModal onOpenCustomerReview={handleOpenCustomerReview} />
+
+      {/* Full Width Top Bar */}
       <Navbar
         currentView={currentView}
-        setCurrentView={(view) => {
-          setCurrentView(view);
-          if (view !== 'details') setSelectedAgreement(null);
-          if (view !== 'create') setCreateMode(null);
+        setCurrentView={handleNavigate}
+        onOpenSidebar={() => {
+          if (!isAuthenticated) {
+            openAuthModal();
+            return;
+          }
+          setIsSidebarOpen(true);
         }}
-        onOpenSidebar={() => setIsSidebarOpen(true)}
+        onOpenEditProfile={() => setIsEditProfileOpen(true)}
       />
 
-      {/* VIEW 1: HOMEPAGE */}
-      {currentView === 'home' ? (
+      {/* VIEW CONDITIONAL RENDERING */}
+      {!isAuthenticated ? (
+        /* CASE 2: Unauthenticated visitors see the Dedicated Landing Page */
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <HomePage
-            stats={stats}
-            onNavigate={(view) => {
-              setCurrentView(view);
-              if (view !== 'create') setCreateMode(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+          <LandingPage onGetStarted={() => openAuthModal()} />
+        </main>
+      ) : !isProfileComplete ? (
+        /* CASE 3: Newly registered merchant with incomplete profile -> Profile Setup */
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <MerchantProfileSetup
+            onComplete={() => {
+              showToast('Profile setup complete! Welcome to your dashboard.');
+              refreshUser();
+              handleNavigate('dashboard');
             }}
           />
         </main>
+      ) : currentView === 'home' ? (
+        /* CASE 4: Authenticated merchants on homepage see the Logged-In Workspace Home */
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+          <HomePage
+            stats={stats}
+            onNavigate={handleNavigate}
+            onOpenEditProfile={() => setIsEditProfileOpen(true)}
+          />
+        </main>
       ) : (
-        /* VIEW 2: APP WORKSPACE (Side Panel + Workspace Content) */
+        /* CASE 5: Authenticated merchants on internal workspace pages (Dashboard, Agreements, Create, Details) */
         <div className="flex-1 flex min-w-0">
           {/* Side Panel */}
           <Sidebar
             currentView={currentView}
-            setCurrentView={(view) => {
-              setCurrentView(view);
-              if (view !== 'details') setSelectedAgreement(null);
-              if (view !== 'create') setCreateMode(null);
-            }}
+            setCurrentView={handleNavigate}
             isOpen={isSidebarOpen}
             onClose={() => setIsSidebarOpen(false)}
             stats={stats}
             onCreateWithMode={handleCreateWithMode}
+            onOpenEditProfile={() => setIsEditProfileOpen(true)}
           />
 
           {/* Main Workspace Content */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-hidden">
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-hidden print:p-0 print:m-0 print:max-w-none print:w-full print:overflow-visible">
             {currentView === 'dashboard' && (
               <Dashboard
                 stats={stats}
                 recentAgreements={agreements}
                 loading={loading}
-                onNavigate={(view) => {
-                  setCurrentView(view);
-                  if (view !== 'create') setCreateMode(null);
-                }}
+                onNavigate={handleNavigate}
                 onSelectAgreement={handleSelectAgreement}
                 dbStatus={dbStatus}
+                onOpenEditProfile={() => setIsEditProfileOpen(true)}
               />
             )}
 
@@ -267,7 +383,7 @@ export function App() {
                 onSelectAgreement={handleSelectAgreement}
                 onCreateNew={() => {
                   setCreateMode(null);
-                  setCurrentView('create');
+                  handleNavigate('create');
                 }}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
@@ -281,7 +397,7 @@ export function App() {
                 onSubmit={handleCreateAgreement}
                 onCancel={() => {
                   setCreateMode(null);
-                  setCurrentView('dashboard');
+                  handleNavigate('dashboard');
                 }}
                 submitting={submitting}
                 initialMode={createMode}
@@ -291,9 +407,14 @@ export function App() {
             {currentView === 'details' && selectedAgreement && (
               <AgreementDetailView
                 agreement={selectedAgreement}
-                onBack={() => setCurrentView('agreements')}
+                onBack={() => handleNavigate('agreements')}
                 onStatusUpdate={handleStatusUpdate}
                 updatingStatus={updatingStatus}
+                onAgreementRefreshed={(updated) => {
+                  setSelectedAgreement(updated);
+                  loadAgreements();
+                  loadStats();
+                }}
               />
             )}
           </main>
@@ -302,6 +423,18 @@ export function App() {
 
       {/* Professional Spacious Footer */}
       <Footer />
+
+      {/* Edit Merchant Profile Modal */}
+      <EditProfileModal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+        onSaved={() => {
+          showToast('Merchant profile updated successfully!');
+          if (refreshUser) refreshUser();
+          loadAgreements();
+          loadStats();
+        }}
+      />
     </div>
   );
 }

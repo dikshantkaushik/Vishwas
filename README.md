@@ -108,6 +108,14 @@ The agreement schema in `server/src/models/Agreement.js` records all primary con
 | `startDate` | Date | Required | Formal commencement date |
 | `expectedCompletionDate` | Date | Required | Agreed delivery/completion target date |
 | `status` | String | Enum: `Draft`, `Pending`, `Confirmed`, `Completed`, `Cancelled` | Lifecycle status of the agreement |
+| `userId` | ObjectId | Ref: `User`, Optional | Associated merchant user ID |
+| `sourceSlip.imageUrl` | String | Optional, Relative path | URL reference to stored original handwritten slip photo |
+| `sourceSlip.originalFilename` | String | Optional | Original filename of uploaded slip image |
+| `sourceSlip.uploadedAt` | Date | Optional | Timestamp when photograph was uploaded |
+| `sourceSlip.ocrRawText` | String | Optional | Unmodified raw text extracted by OCR engine |
+| `sourceSlip.extractedFields` | Mixed | Optional | Structured transaction fields extracted prior to merchant review |
+| `sourceSlip.extractionStatus` | String | Enum: `none`, `success`, `partial`, `failed` | Reliability status of OCR extraction |
+| `sourceSlip.isReviewedByMerchant`| Boolean | Default: `false` | Confirmation flag that merchant verified extracted fields |
 | `createdAt` / `updatedAt` | Date | Timestamps: `true` | Automated Mongoose audit timestamps |
 
 ---
@@ -124,10 +132,27 @@ Base URL: `http://localhost:5000/api`
 | `GET` | `/agreements/:id` | Retrieve single agreement by `_id` or `agreementId` |
 | `POST` | `/agreements` | Create a new agreement with validation and auto-generated ID |
 | `PUT` | `/agreements/:id` | Update agreement details or advance lifecycle status |
+| `POST` | `/agreements/upload-slip` | Upload handwritten slip photograph & extract details via OCR |
+| `GET` | `/agreements/ocr/status` | OCR engine operational status and configuration |
 
 ---
 
-## 6. How to Run Locally
+## 6. Handwritten Slip Processing Workflow
+
+Vishwas uses an upload-first workflow for converting informal physical paper notes into legally recognized agreements:
+
+```
+Upload Handwritten Slip → OCR Extraction → Review Extracted Details → Generate Agreement
+```
+
+1. **Upload**: The merchant takes a photograph of their handwritten estimate, kachhi raseed, or rough note using any available smartphone or device and uploads it (drag-and-drop or file selector). Supports JPG, JPEG, PNG, and WEBP formats up to 10MB.
+2. **OCR Extraction**: The image is validated and processed server-side using a local Tesseract.js engine (`eng.traineddata`). The system extracts raw text and parses key commercial transaction fields (customer name, contact, work scope, total amount, advance deposit, completion target date).
+3. **Review & Correction**: Extracted details are displayed in an editable review form alongside the original slip image. Genuinely extracted fields are clearly marked with an `Extracted via OCR` badge. Missing or unreadable fields are left empty for manual merchant entry (the system never invents missing data).
+4. **Generate Agreement**: Only after merchant verification and approval is the final agreement created and stored in MongoDB, permanently retaining the uploaded photograph as the immutable source document.
+
+---
+
+## 7. How to Run Locally
 
 ### Prerequisites
 - Node.js (v18+ recommended)
@@ -171,16 +196,16 @@ The Vite development server will start at `http://localhost:5173`. Open this URL
 
 ---
 
-## 7. Automated Testing & Verification
+## 8. Automated Testing & Verification
 
 Automated test scripts have been provided to verify backend integrity:
 
 1. **Schema & Model Validation Tests**:
    ```bash
    cd server
-   npm test
+   node test-model.js
    ```
-   *Verifies schema requirements, auto-computation of remaining balance, random ID generation, and rejection of invalid status enums.*
+   *Verifies schema requirements, auto-computation of remaining balance, random ID generation, sourceSlip metadata validation, and rejection of invalid status enums.*
 
 2. **API & Connectivity Verification Tests**:
    ```bash
@@ -198,7 +223,7 @@ Automated test scripts have been provided to verify backend integrity:
 
 ---
 
-## 8. Feature Status: Completed vs. Future Scope
+## 9. Feature Status: Completed vs. Future Scope
 
 ### Implemented & Fully Functional (Stage 1)
 - [x] Full MERN folder structure with clean modular separation.
@@ -212,9 +237,13 @@ Automated test scripts have been provided to verify backend integrity:
 - [x] Document-Style Agreement View formatted with Indian business terms, print/PDF layout, and direct status progression.
 - [x] Graceful database error handling and UI indicators when MongoDB is offline vs live.
 - [x] Realistic Indian small-business sample seeder script.
+- [x] Google OAuth 2.0 & Session Authentication with MongoDB user profile management.
+- [x] Upload-based handwritten slip processing with local Tesseract.js OCR engine, drag & drop, file validation, editable review interface, and immutable source slip document preservation.
+- [x] Natural language typed text input parser (Option 2).
+- [x] Speech to agreement voice transcription parser (Option 3).
 
 ### Planned for Later Stages (Out of Initial Scope)
-- [ ] Multi-tenant user authentication (JWT / sessions) for merchants and customers.
+- [x] Multi-tenant user authentication (Google OAuth 2.0 / JWT sessions) for merchants.
 - [ ] WhatsApp API / SMS OTP integration for customer instant agreement confirmation.
 - [ ] SHA-256 tamper-evident cryptographic verification hash.
 - [ ] Photo / work milestone progress attachments.

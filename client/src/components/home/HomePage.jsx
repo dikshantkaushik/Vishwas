@@ -10,12 +10,64 @@ import {
   FileCheck,
   Sparkles,
   Award,
+  User,
+  Building,
+  UserCog,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/formatters';
 
-export const HomePage = ({ stats, onNavigate }) => {
+export const HomePage = ({ stats, onNavigate, onOpenEditProfile }) => {
+  const { user } = useAuth();
+
   return (
-    <div className="space-y-12 pb-12">
+    <div className="space-y-10 pb-12">
+      {/* Personalized Merchant Greeting Bar */}
+      {user && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs">
+          <div className="flex items-center gap-3.5">
+            {user.picture ? (
+              <img
+                src={user.picture}
+                alt={user.name}
+                className="w-12 h-12 rounded-xl object-cover border border-slate-200 shadow-2xs"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-2xs">
+                {user.name ? user.name[0].toUpperCase() : 'M'}
+              </div>
+            )}
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  Welcome back, {user.name || 'Merchant'}
+                </h2>
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                  Verified Merchant
+                </span>
+              </div>
+              {user.businessName && (
+                <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                  {user.businessName}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            
+
+            <button
+              onClick={() => onNavigate('create')}
+              className="flex items-center gap-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl shadow-xs transition active:scale-[0.98] cursor-pointer"
+            >
+              <FilePlus className="w-4 h-4 text-emerald-400" />
+              <span>New Agreement</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. The Big Hero Box (Texts preserved, buttons removed as requested) */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-white p-8 sm:p-14 border border-slate-800 shadow-xl">
         {/* Subtle decorative background glow */}
@@ -37,7 +89,7 @@ export const HomePage = ({ stats, onNavigate }) => {
           </h1>
 
           <p className="mt-4 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
-            Record work scopes, advance payments, and deadlines in seconds via Camera, Voice, or Text.
+            Record work scopes, advance payments, and deadlines in seconds via Handwritten Slip Upload, Voice, or Text.
           </p>
 
           {/* Micro Trust Bullets */}
@@ -69,7 +121,7 @@ export const HomePage = ({ stats, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('dashboard')}
-            className="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-500 p-6 shadow-xs hover:shadow-xl transition-all duration-200 flex flex-col justify-between min-h-[200px]"
+            className="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-500 p-6 shadow-xs hover:shadow-xl transition-all duration-200 flex flex-col justify-between min-h-[200px] cursor-pointer"
           >
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -97,7 +149,7 @@ export const HomePage = ({ stats, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('create')}
-            className="group text-left bg-gradient-to-b from-white to-emerald-50/40 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 p-6 shadow-xs hover:shadow-xl hover:ring-2 hover:ring-emerald-500/20 transition-all duration-200 flex flex-col justify-between min-h-[200px]"
+            className="group text-left bg-gradient-to-b from-white to-emerald-50/40 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 p-6 shadow-xs hover:shadow-xl hover:ring-2 hover:ring-emerald-500/20 transition-all duration-200 flex flex-col justify-between min-h-[200px] cursor-pointer"
           >
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -105,14 +157,14 @@ export const HomePage = ({ stats, onNavigate }) => {
                   <FilePlus className="w-6 h-6" />
                 </div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 px-2.5 py-1 rounded-full border border-emerald-300/60">
-                  Camera &bull; Voice &bull; Text
+                  Slip Upload &bull; Voice &bull; Text
                 </span>
               </div>
               <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition">
                 Create Agreement
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
-                Draft in 30 seconds via Camera, Voice, or Text.
+                Draft in 30 seconds via Handwritten Slip Upload, Voice, or Text.
               </p>
             </div>
             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600 group-hover:translate-x-1 transition">
@@ -125,7 +177,7 @@ export const HomePage = ({ stats, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('agreements')}
-            className="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-slate-800 p-6 shadow-xs hover:shadow-xl transition-all duration-200 flex flex-col justify-between min-h-[200px]"
+            className="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-slate-800 p-6 shadow-xs hover:shadow-xl transition-all duration-200 flex flex-col justify-between min-h-[200px] cursor-pointer"
           >
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -233,7 +285,7 @@ export const HomePage = ({ stats, onNavigate }) => {
           </div>
           <button
             onClick={() => onNavigate('dashboard')}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
           >
             <span>View detailed dashboard</span>
             <ArrowRight className="w-4 h-4" />

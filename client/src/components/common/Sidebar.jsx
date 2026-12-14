@@ -10,6 +10,7 @@ import {
   Sparkles,
   ArrowRight,
   TrendingUp,
+  UserCog,
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 
@@ -20,6 +21,7 @@ export const Sidebar = ({
   onClose,
   stats,
   onCreateWithMode,
+  onOpenEditProfile,
 }) => {
   const navItems = [
     {
@@ -44,7 +46,6 @@ export const Sidebar = ({
       id: 'create',
       label: 'New Agreement',
       icon: FilePlus,
-      badge: '3 Modes',
     },
   ];
 
@@ -65,9 +66,8 @@ export const Sidebar = ({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
-          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-        }`}
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 print:hidden ${isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+          }`}
       >
         {/* Brand Header on Mobile Drawer */}
         <div className="h-16 px-6 flex items-center justify-between border-b border-slate-100 lg:hidden">
@@ -105,27 +105,24 @@ export const Sidebar = ({
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${isActive
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon
-                    className={`w-4 h-4 ${
-                      isActive ? 'text-emerald-400' : 'text-slate-400'
-                    }`}
+                    className={`w-4 h-4 ${isActive ? 'text-emerald-400' : 'text-slate-400'
+                      }`}
                   />
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
                   <span
-                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                      isActive
-                        ? 'bg-slate-800 text-emerald-300'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${isActive
+                      ? 'bg-slate-800 text-emerald-300'
+                      : 'bg-slate-100 text-slate-600'
+                      }`}
                   >
                     {item.badge}
                   </span>
@@ -142,13 +139,13 @@ export const Sidebar = ({
             <div className="space-y-1">
               <button
                 onClick={() => {
-                  if (onCreateWithMode) onCreateWithMode('camera');
+                  if (onCreateWithMode) onCreateWithMode('upload');
                   else handleNav('create');
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg text-left transition"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Camera / Slip Scan</span>
+                <span>Upload Handwritten Slip</span>
               </button>
               <button
                 onClick={() => {
@@ -171,6 +168,20 @@ export const Sidebar = ({
                 <span>Speech to Agreement</span>
               </button>
             </div>
+          </div>
+
+          {/* Account Profile Shortcut */}
+          <div className="pt-4 px-3">
+            <button
+              onClick={() => {
+                if (onOpenEditProfile) onOpenEditProfile();
+                if (onClose) onClose();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-emerald-800 hover:bg-emerald-50/70 border border-slate-200/80 rounded-xl text-left transition cursor-pointer shadow-2xs"
+            >
+              <UserCog className="w-4 h-4 text-emerald-600" />
+              <span>Edit Business Profile</span>
+            </button>
           </div>
         </nav>
 

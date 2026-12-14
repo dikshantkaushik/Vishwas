@@ -10,10 +10,12 @@ import {
   AlertCircle,
   Building2,
   Calendar,
+  UserCog,
 } from 'lucide-react';
 import StatCard from './StatCard';
 import StatusBadge from '../common/StatusBadge';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { useAuth } from '../../context/AuthContext';
 
 export const Dashboard = ({
   stats,
@@ -22,7 +24,10 @@ export const Dashboard = ({
   onNavigate,
   onSelectAgreement,
   dbStatus,
+  onOpenEditProfile,
 }) => {
+  const { user } = useAuth();
+
   return (
     <div className="space-y-8">
       {/* DB Connection Alert if offline */}
@@ -41,12 +46,15 @@ export const Dashboard = ({
       {/* Header & Quick Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Merchant Overview</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            {user ? `${user.name}'s Merchant Overview` : 'Merchant Overview'}
+          </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Track your verbal orders, trade commitments, and customer agreements in one place.
+            {user?.businessName ? `${user.businessName} • ` : ''}Track your verbal orders, trade commitments, and customer agreements in one place.
           </p>
         </div>
         <div className="flex items-center gap-3">
+
           <button
             onClick={() => onNavigate('create')}
             className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm px-4 py-2.5 rounded-lg shadow-sm transition active:scale-[0.98]"
